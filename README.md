@@ -41,7 +41,7 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-Optionally copy `.env.example` to `.env` in the `backend` directory and add your OpenRouter key. Without it, the app uses demo responses.
+Optionally copy `.env.example` to `.env` in the `backend` directory and add your OpenRouter key. Without it, the app uses demo responses. Keep `.env` local; the repository ignores it.
 
 ```bash
 uvicorn main:app --reload --port 8000
@@ -59,7 +59,7 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:5173`. By default, the frontend connects to `http://localhost:8000`. To use a different backend URL, set `VITE_API_URL` in `frontend/.env.local` (for example, `VITE_API_URL=https://your-api.example.com`).
+Open `http://localhost:5173`. By default, the frontend connects to `http://localhost:8000`. To use a different backend URL, copy `frontend/.env.example` to `frontend/.env.local` and set `VITE_API_URL` (for example, `VITE_API_URL=https://your-api.example.com`).
 
 ## Environment variables
 
@@ -73,10 +73,45 @@ Keep real credentials in local environment files or deployment settings. Do not 
 
 ## Deployment
 
-The frontend and backend can be deployed as separate services. Build the frontend with `npm run build` from `frontend` and serve its `dist` directory. Run the backend from `backend` with:
+The frontend and backend can be deployed as separate Render services connected to the same GitHub repository.
+
+### Backend web service
+
+Create a **Web Service** with these settings:
+
+| Setting | Value |
+| --- | --- |
+| Root Directory | `backend` |
+| Runtime | Python |
+| Build Command | `pip install -r requirements.txt` |
+| Start Command | `uvicorn main:app --host 0.0.0.0 --port $PORT` |
+| Health Check Path | `/health` |
+
+Add these environment variables in Render (do not upload a `.env` file):
+
+| Variable | Value |
+| --- | --- |
+| `ALLOWED_ORIGINS` | `*` temporarily, then the deployed frontend origin, such as `https://your-frontend.onrender.com` |
+| `OPENROUTER_API_KEY` | Your key (optional; without it, the app uses demo responses) |
+
+### Frontend static site
+
+Create a **Static Site** with these settings:
+
+| Setting | Value |
+| --- | --- |
+| Root Directory | `frontend` |
+| Build Command | `npm install && npm run build` |
+| Publish Directory | `dist` |
+
+Set `VITE_API_URL` to the backend service URL, for example `https://your-backend.onrender.com`. This value is used at build time. After the frontend deploys, replace the backend's temporary `ALLOWED_ORIGINS` value with the exact frontend origin (no trailing slash), then redeploy the backend.
+
+To verify locally before deploying, run `npm run build` from `frontend`. The backend exposes `GET /health` and FastAPI's `/docs` endpoint.
+
+Run the backend from `backend` with:
 
 ```bash
 uvicorn main:app --host 0.0.0.0 --port $PORT
 ```
 
-Configure `VITE_API_URL` to the deployed backend URL and `ALLOWED_ORIGINS` to the deployed frontend origin. Add `OPENROUTER_API_KEY` to the backend environment only if live model responses are needed. The backend exposes `GET /health` for health checks.
+Configure `VITE_API_URL` to the deployed backend URL and `ALLOWED_ORIGINS` to the deployed frontend origin. Add `OPENROUTER_API_KEY` to the backend environment only if live model responses are needed.
